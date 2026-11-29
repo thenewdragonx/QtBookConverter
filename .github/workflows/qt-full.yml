@@ -1,0 +1,64 @@
+name: Qt 6.11 full build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      qt_version:
+        description: Qt 6.11 patch version
+        default: '6.11.0'
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: linux_gcc_64, label: linux-x64-gcc}
+          - {os: windows-2022, arch: win64_msvc2022_64, label: windows-x64-msvc}
+          - {os: macos-15, arch: clang_64, label: macos-arm64-clang}
+          - {os: macos-15-intel, arch: clang_64, label: macos-x64-clang}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ inputs.qt_version || '6.11.0' }}
+          arch: ${{ matrix.arch }}
+          cache: true
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=ON -DQBC_STANDALONE_TESTS=OFF
+      - name: Build
+        run: cmake --build build --config Release --parallel 2
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error --output-junit results.xml
+      - name: Install
+        run: cmake --install build --config Release --prefix stage
+      - name: Configure installed consumer
+        run: cmake -S tests/installed_consumer -B consumer-build -DCMAKE_BUILD_TYPE=Release "-DQtBookConverter_DIR=${{ github.workspace }}/stage/lib/cmake/QtBookConverter"
+      - name: Build installed consumer
+        run: cmake --build consumer-build --config Release
+      - name: Test installed consumer
+        shell: bash
+        run: |
+          export PATH="$PWD/stage/bin:$PATH"
+          ctest --test-dir consumer-build -C Release --output-on-failure --no-tests=error
+      - name: Publish SDK
+        uses: actions/upload-artifact@v4
+        with:
+          name: QtBookConverter-${{ matrix.label }}
+          path: stage/
+          if-no-files-found: error
+      - name: Publish logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.label }}
+          path: |
+            build/results.xml
+            build/Testing/Temporary/
+            build/CMakeFiles/CMakeConfigureLog.yaml
+            consumer-build/Testing/Temporary/

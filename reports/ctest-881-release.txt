@@ -1,0 +1,60 @@
+Internal ctest changing into directory: /tmp/qbc881/build
+Test project /tmp/qbc881/build
+      Start  1: inflate_vectors
+ 1/27 Test  #1: inflate_vectors ..................   Passed    0.00 sec
+      Start  2: palm_vectors
+ 2/27 Test  #2: palm_vectors .....................   Passed    0.01 sec
+      Start  3: kf8_layout
+ 3/27 Test  #3: kf8_layout .......................   Passed    0.00 sec
+      Start  4: kf8_index
+ 4/27 Test  #4: kf8_index ........................   Passed    0.00 sec
+      Start  5: kf8_decode
+ 5/27 Test  #5: kf8_decode .......................   Passed    0.00 sec
+      Start  6: kf8_records
+ 6/27 Test  #6: kf8_records ......................   Passed    0.00 sec
+      Start  7: kf8_chapters
+ 7/27 Test  #7: kf8_chapters .....................   Passed    0.00 sec
+      Start  8: kf8_book
+ 8/27 Test  #8: kf8_book .........................   Passed    0.00 sec
+      Start  9: kf8_trailer
+ 9/27 Test  #9: kf8_trailer ......................   Passed    0.00 sec
+      Start 10: huffcdic
+10/27 Test #10: huffcdic .........................   Passed    0.00 sec
+      Start 11: kf8_hybrid
+11/27 Test #11: kf8_hybrid .......................   Passed    0.00 sec
+      Start 12: kf8_links
+12/27 Test #12: kf8_links ........................   Passed    0.00 sec
+      Start 13: kf8_position
+13/27 Test #13: kf8_position .....................   Passed    0.00 sec
+      Start 14: kf8_mapping
+14/27 Test #14: kf8_mapping ......................   Passed    0.02 sec
+      Start 15: kf8_anchors
+15/27 Test #15: kf8_anchors ......................   Passed    0.02 sec
+      Start 16: kf8_css
+16/27 Test #16: kf8_css ..........................   Passed    0.02 sec
+      Start 17: kf8_toc
+17/27 Test #17: kf8_toc ..........................   Passed    0.00 sec
+      Start 18: epub_toc
+18/27 Test #18: epub_toc .........................   Passed    0.00 sec
+      Start 19: kf8_writer
+19/27 Test #19: kf8_writer .......................   Passed    0.01 sec
+      Start 20: kf8_indexwriter
+20/27 Test #20: kf8_indexwriter ..................   Passed    0.03 sec
+      Start 21: djvu_structure
+21/27 Test #21: djvu_structure ...................   Passed    0.00 sec
+      Start 22: djvu_text
+22/27 Test #22: djvu_text ........................   Passed    0.00 sec
+      Start 23: imageformat
+23/27 Test #23: imageformat ......................   Passed    0.00 sec
+      Start 24: textformat
+24/27 Test #24: textformat .......................   Passed    0.00 sec
+      Start 25: navigation
+25/27 Test #25: navigation .......................   Passed    0.00 sec
+      Start 26: performance_roundtrip
+26/27 Test #26: performance_roundtrip ............   Passed    0.04 sec
+      Start 27: robustness
+27/27 Test #27: robustness .......................   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 27
+
+Total Test time (real) =   0.24 sec

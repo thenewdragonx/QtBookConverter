@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.21)
+project(QBCConsumer LANGUAGES CXX)
+find_package(QtBookConverter CONFIG REQUIRED)
+add_executable(consumer main.cpp)
+target_link_libraries(consumer PRIVATE QtBookConverter::QtBookConverter)
+enable_testing()
+add_test(NAME installed_api COMMAND consumer)

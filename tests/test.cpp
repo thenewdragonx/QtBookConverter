@@ -1,0 +1,6 @@
+#include <QtBookConverter/BookConverter.h>
+#include <QCoreApplication>
+#include <QTemporaryDir>
+#include <QFile>
+using namespace QtBookConverter;
+int main(int argc,char **argv){QCoreApplication app(argc,argv);QTemporaryDir d;if(!d.isValid())return 1;auto a=d.filePath("a.fb2"),b=d.filePath("b.epub"),c=d.filePath("c.fb2");QFile f(a);if(!f.open(QIODevice::WriteOnly))return 2;f.write("<FictionBook><description><title-info><book-title>Test</book-title></title-info></description><body><section><p>A &amp; <strong>B</strong></p></section></body></FictionBook>");f.close();if(!BookConverter::convert({a,b}).success)return 3;if(!BookConverter::convert({b,c}).success)return 4;BookInfo i;if(!BookConverter::metadata(c,i).success||i.title!="Test")return 5;QFile out(c);if(!out.open(QIODevice::ReadOnly)||!out.readAll().contains("<strong>B</strong>"))return 6;out.close();auto k=d.filePath("book.azw3"),r=d.filePath("back.fb2");if(!BookConverter::supported(Format::Azw3)||!BookConverter::convert({b,k}).success)return 7;if(!BookConverter::metadata(k,i).success||i.title!="Test")return 8;auto ki=k.toUtf8(),ri=r.toUtf8();auto result=qbc_convert(ki.constData(),ri.constData(),QBC_AUTO,QBC_AUTO,0);bool ok=result.success;qbc_free(&result);if(!ok)return 9;return 0;}

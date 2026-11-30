@@ -147,5 +147,45 @@ Format BookConverter::detectFormat(const QString &p){
  return Format::Auto;
 }
 bool BookConverter::supported(Format f){return f==Format::Epub||f==Format::Fb2||f==Format::Mobi||f==Format::Azw||f==Format::Azw3;}
-Result BookConverter::convert(const Options &o){try{auto from=o.from==Format::Auto?detectFormat(o.input):o.from;auto to=o.to==Format::Auto?extensionFormat(o.output):o.to;require(supported(from)&&supported(to),"Codec not implemented");require(!o.input.isEmpty()&&!o.output.isEmpty(),"Empty input or output path");require(QFileInfo(o.input).absoluteFilePath()!=QFileInfo(o.output).absoluteFilePath(),"Input equals output");require(!QFileInfo::exists(o.output)||QFileInfo(o.input).canonicalFilePath()!=QFileInfo(o.output).canonicalFilePath(),"Input equals output");require(o.overwrite||!QFileInfo::exists(o.output),"Output exists");auto book=read(o.input,from);if(o.metadataOverride){book.info=*o.metadataOverride;book.description=book.info.description;book.publisher=book.info.publisher;}auto bytes=write(std::move(book),to);QSaveFile f(o.output);require(f.open(QIODevice::WriteOnly),"Cannot open output");require(f.write(bytes)==bytes.size()&&f.commit(),"Cannot save output");return {true,{}};}catch(const std::exception &e){return {false,QString::fromUtf8(e.what())};}}
+ExtendedResult BookConverter::convertEx(const Options &o,const Progress &progress){
+ using E=ErrorCode;
+ E stage=E::InternalError;
+ auto fail=[](E code,const char *message){return ExtendedResult{code,QString::fromUtf8(message)};};
+ auto tick=[&](int n){stage=E::InternalError;return !progress||progress(n);};
+ auto cancelled=[&]{return fail(E::Cancelled,"Conversion cancelled");};
+ try {
+  if(!tick(0))return cancelled();
+  if(o.input.isEmpty()||o.output.isEmpty())return fail(E::InvalidArgument,"Empty input or output path");
+  QFileInfo in(o.input),out(o.output);
+  if(in.absoluteFilePath()==out.absoluteFilePath()||(out.exists()&&!in.canonicalFilePath().isEmpty()&&in.canonicalFilePath()==out.canonicalFilePath()))return fail(E::InvalidArgument,"Input equals output");
+  if(!in.isFile()||!in.isReadable())return fail(E::InputError,"Cannot read input");
+  if(out.exists()&&!o.overwrite)return fail(E::OutputExists,"Output exists");
+  stage=E::DecodeError;
+  auto from=o.from==Format::Auto?detectFormat(o.input):o.from;
+  auto to=o.to==Format::Auto?extensionFormat(o.output):o.to;
+  if(from==Format::Auto)return fail(E::DecodeError,"Unrecognized input format");
+  if(!supported(from)||!supported(to))return fail(E::Unsupported,"Codec not implemented");
+  if(!tick(10))return cancelled();
+  stage=E::DecodeError;
+  auto book=read(o.input,from);
+  if(o.metadataOverride){book.info=*o.metadataOverride;book.description=book.info.description;book.publisher=book.info.publisher;}
+  if(!tick(50))return cancelled();
+  stage=E::EncodeError;
+  auto bytes=write(std::move(book),to);
+  if(!tick(85))return cancelled();
+  stage=E::OutputError;
+  QSaveFile f(o.output);f.setDirectWriteFallback(false);
+  if(!f.open(QIODevice::WriteOnly)||f.write(bytes)!=bytes.size())return fail(E::OutputError,"Cannot write output");
+  if(!tick(95))return cancelled();
+  stage=E::OutputError;
+  if(!o.overwrite&&QFileInfo::exists(o.output))return fail(E::OutputExists,"Output exists");
+  if(!f.commit())return fail(E::OutputError,"Cannot save output");
+  // После commit отмена невозможна; исключение наблюдателя не меняет результат.
+  try {if(progress)progress(100);}catch(...){}
+  return {};
+ }catch(const std::bad_alloc&){return fail(E::InternalError,"Out of memory");}
+ catch(const std::exception &e){return fail(stage,e.what());}
+ catch(...){return fail(E::InternalError,"Unknown error");}
+}
+Result BookConverter::convert(const Options &o){auto r=convertEx(o);return {r.success(),r.error};}
 Result BookConverter::metadata(const QString &p,BookInfo &i){try{auto b=read(p,detectFormat(p));i=b.info;i.description=b.description;i.publisher=b.publisher;return {true,{}};}catch(const std::exception &e){return {false,QString::fromUtf8(e.what())};}}

@@ -17,3 +17,5 @@ cmake --install build --config Release --prefix stage
 Подключение: `find_package(QtBookConverter CONFIG REQUIRED)` и `target_link_libraries(myapp PRIVATE QtBookConverter::QtBookConverter)`. Укажите CMAKE_PREFIX_PATH для Qt и установленного пакета. Пример в tests/installed_consumer.
 
 Локально проверены 27 автономных тестов Release; отчёт в reports/ctest-881-release.txt. Полная конфигурация не прошла из-за отсутствия Qt SDK; см. reports/qt-configure-881.txt. GitHub Actions не запускался, бинарные пакеты ещё не созданы. Матрица конвертации использует синтетические книги и не доказывает совместимость с внешними читалками.
+
+Для 0.9.0: Qt 6.11.2, Python 3.12, setup-python: false в установщике Qt, фиксированная ревизия aqtinstall, кеш отключён. Матрица соответствует трём ранее собранным платформам (без Intel Mac). Новый тест extended_api запускается в полной сборке.

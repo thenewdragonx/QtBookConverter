@@ -20,6 +20,8 @@ int main(int argc,char** argv){
   for(const auto& target:extensions){
    if(ext==target)continue;
    auto dest=dir.filePath(ext+"-to."+target);
+   auto cancelled=BookConverter::convertEx({source,dest},[](int n){return n<50;});
+   if(cancelled.code!=ErrorCode::Cancelled||QFile::exists(dest))++failed;
    auto r=BookConverter::convert({source,dest});
    BookInfo info;
    bool ok=r.success && BookConverter::metadata(dest,info).success && info.title=="Matrix";

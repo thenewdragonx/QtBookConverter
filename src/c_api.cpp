@@ -8,7 +8,7 @@ using namespace QtBookConverter;
 static char *copy(const QByteArray &s){auto p=static_cast<char*>(std::malloc(s.size()+1));if(p)std::memcpy(p,s.constData(),s.size()+1);return p;}
 qbc_result qbc_convert(const char *i,const char *o,qbc_format f,qbc_format t,int overwrite){try{if(!i||!o)return {0,copy("Null argument")};auto r=BookConverter::convert({QString::fromUtf8(i),QString::fromUtf8(o),static_cast<Format>(f),static_cast<Format>(t),overwrite!=0});return {r.success?1:0,r.success?nullptr:copy(r.error.toUtf8())};}catch(...){return {0,nullptr};}}
 void qbc_free(qbc_result *r){if(r){std::free(r->error);*r={};}}
-const char *qbc_version(){return "0.9.1";}
+const char *qbc_version(){return "0.9.2";}
 const char *BookConverter::version() noexcept { return qbc_version(); }
 QList<Format> BookConverter::supportedFormats(){return {Format::Epub,Format::Fb2,Format::Mobi,Format::Azw,Format::Azw3};}
 int qbc_supported(qbc_format f){return BookConverter::supported(static_cast<Format>(f))?1:0;}

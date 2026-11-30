@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(QtBookConverter VERSION 0.9.1 LANGUAGES CXX)
+project(QtBookConverter VERSION 0.9.2 LANGUAGES CXX)
 if(MSVC)
  add_compile_options(/utf-8)
 endif()

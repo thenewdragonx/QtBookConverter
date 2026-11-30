@@ -1,3 +1,4 @@
+#include "workcontrol.h"
 #include "navigation.h"
 #include <QTextStream>
 #include "imageformat.h"
@@ -30,10 +31,10 @@ struct Chapter { QString title, html; };
 struct Book { BookInfo info; QList<Chapter> chapters; QMap<QString,Resource> images; QString cover, description, publisher; QMap<QString,QByteArray> styles; std::vector<qbc::EpubTocItem> toc; };
 void require(bool b,const char *s){if(!b)throw std::runtime_error(s);}
 QByteArray load(const QString &p){QFile f(p);require(f.open(QIODevice::ReadOnly),"Cannot open input");require(f.size()<=128*1024*1024,"Input too large");auto data=f.read(128*1024*1024+1);require(data.size()<=128*1024*1024&&f.atEnd()&&f.error()==QFileDevice::NoError,"Input too large or read error");return data;}
-QDomDocument xml(const QByteArray &b){require(!b.contains("<!ENTITY"),"XML entities unsupported");QDomDocument d;require(bool(d.setContent(b)),"Invalid XML");return d;}
+QDomDocument xml(const QByteArray &b){require(b.size()<=64*1024*1024,"XML size limit");require(!b.contains("<!ENTITY"),"XML entities unsupported");QDomDocument d;require(bool(d.setContent(b)),"Invalid XML");return d;}
 QString tag(const QDomElement &e){return e.tagName().section(':',-1).toLower();}
 QDomElement child(const QDomElement &e,const QString &name){for(auto n=e.firstChildElement();!n.isNull();n=n.nextSiblingElement())if(tag(n)==name)return n;return {};}
-void walk(const QDomElement &e,const QString &name,QStringList &out){if(tag(e)==name){out.append(e.text());return;}for(auto n=e.firstChildElement();!n.isNull();n=n.nextSiblingElement())walk(n,name,out);}
+void walk(const QDomElement &e,const QString &name,QStringList &out,unsigned depth=0){qbc::checkpoint();require(depth<128,"XML depth limit");if(tag(e)==name){out.append(e.text());return;}for(auto n=e.firstChildElement();!n.isNull();n=n.nextSiblingElement())walk(n,name,out,depth+1);}
 QString esc(const QString &s){return s.toHtmlEscaped();}
 QString resolve(const QString &base,const QString &href){auto u=QUrl(href);if(!u.isRelative()||href.startsWith('/'))return {};auto p=QUrl::fromPercentEncoding(href.section('#',0,0).section('?',0,0).toUtf8());if(p.isEmpty())return base;auto k=QDir::cleanPath(QFileInfo(base).path()+"/"+p);if(k.startsWith("./"))k.remove(0,2);if(k.startsWith("../")||k=="..")return {};return k;}
 QString anchor(const QString &base,const QString &id){return "a"+QString::fromLatin1((base+"#"+id).toUtf8().toHex());}
@@ -61,6 +62,7 @@ QString imageId(const QString &key){return "i"+QString::fromLatin1(key.toUtf8().
 QString rasterMime(const QByteArray &data){auto m=qbc::imageMime({data.constData(),size_t(data.size())});return QString::fromLatin1(m.data(),qsizetype(m.size()));}
 QString ext(const QString &mime){if(mime=="image/png")return ".png";if(mime=="image/jpeg")return ".jpg";if(mime=="image/gif")return ".gif";if(mime=="image/svg+xml")return ".svg";return {};}
 QString render(const QDomNode &node,const Book &b,const QString &base,bool fbIn,bool fbOut,int depth=0){
+ qbc::checkpoint();
  require(depth<128,"Markup nesting limit");if(node.isText()||node.isCDATASection())return esc(node.nodeValue());if(!node.isElement())return {};auto e=node.toElement();auto t=tag(e);if(t=="script"||t=="style"||t=="iframe"||t=="object")return {};
  QString inner;for(auto n=e.firstChild();!n.isNull();n=n.nextSibling())inner+=render(n,b,base,fbIn,fbOut,depth+1);
  QString id=e.attribute("id");QString attrs=id.isEmpty()?QString():" id=\""+(fbOut?esc(id):anchor(base,id))+"\"";
@@ -143,12 +145,13 @@ Format BookConverter::detectFormat(const QString &p){
    return Format::Auto;
   }
   if(tag(xml(data).documentElement())=="fictionbook")return Format::Fb2;
- }catch(const std::exception&){}
+ }catch(const qbc::Cancelled&){throw;}catch(const std::exception&){}
  return Format::Auto;
 }
 bool BookConverter::supported(Format f){return f==Format::Epub||f==Format::Fb2||f==Format::Mobi||f==Format::Azw||f==Format::Azw3;}
 ExtendedResult BookConverter::convertEx(const Options &o,const Progress &progress){
  using E=ErrorCode;
+ qbc::WorkControl control(progress);
  E stage=E::InternalError;
  auto fail=[](E code,const char *message){return ExtendedResult{code,QString::fromUtf8(message)};};
  auto tick=[&](int n){stage=E::InternalError;return !progress||progress(n);};
@@ -160,22 +163,26 @@ ExtendedResult BookConverter::convertEx(const Options &o,const Progress &progres
   if(in.absoluteFilePath()==out.absoluteFilePath()||(out.exists()&&!in.canonicalFilePath().isEmpty()&&in.canonicalFilePath()==out.canonicalFilePath()))return fail(E::InvalidArgument,"Input equals output");
   if(!in.isFile()||!in.isReadable())return fail(E::InputError,"Cannot read input");
   if(out.exists()&&!o.overwrite)return fail(E::OutputExists,"Output exists");
+  control.phase=0;
   stage=E::DecodeError;
   auto from=o.from==Format::Auto?detectFormat(o.input):o.from;
   auto to=o.to==Format::Auto?extensionFormat(o.output):o.to;
   if(from==Format::Auto)return fail(E::DecodeError,"Unrecognized input format");
   if(!supported(from)||!supported(to))return fail(E::Unsupported,"Codec not implemented");
   if(!tick(10))return cancelled();
+  control.phase=10;control.count=0;
   stage=E::DecodeError;
   auto book=read(o.input,from);
   if(o.metadataOverride){book.info=*o.metadataOverride;book.description=book.info.description;book.publisher=book.info.publisher;}
   if(!tick(50))return cancelled();
+  control.phase=50;control.count=0;
   stage=E::EncodeError;
   auto bytes=write(std::move(book),to);
   if(!tick(85))return cancelled();
   stage=E::OutputError;
   QSaveFile f(o.output);f.setDirectWriteFallback(false);
-  if(!f.open(QIODevice::WriteOnly)||f.write(bytes)!=bytes.size())return fail(E::OutputError,"Cannot write output");
+  if(!f.open(QIODevice::WriteOnly))return fail(E::OutputError,"Cannot write output");
+  for(qsizetype pos=0;pos<bytes.size();){auto n=qMin<qsizetype>(65536,bytes.size()-pos);if(f.write(bytes.constData()+pos,n)!=n)return fail(E::OutputError,"Cannot write output");pos+=n;}
   if(!tick(95))return cancelled();
   stage=E::OutputError;
   if(!o.overwrite&&QFileInfo::exists(o.output))return fail(E::OutputExists,"Output exists");
@@ -183,7 +190,8 @@ ExtendedResult BookConverter::convertEx(const Options &o,const Progress &progres
   // После commit отмена невозможна; исключение наблюдателя не меняет результат.
   try {if(progress)progress(100);}catch(...){}
   return {};
- }catch(const std::bad_alloc&){return fail(E::InternalError,"Out of memory");}
+ }catch(const qbc::Cancelled&){return cancelled();}
+ catch(const std::bad_alloc&){return fail(E::InternalError,"Out of memory");}
  catch(const std::exception &e){return fail(stage,e.what());}
  catch(...){return fail(E::InternalError,"Unknown error");}
 }

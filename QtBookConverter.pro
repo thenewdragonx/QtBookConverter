@@ -3,7 +3,7 @@ TEMPLATE = lib
 CONFIG += shared c++20
 CONFIG -= app_bundle
 TARGET = QtBookConverter
-VERSION = 0.9.0
+VERSION = 0.9.1
 DEFINES += QBC_BUILD
 INCLUDEPATH += include
 SOURCES += src/djvutext.cpp \
@@ -30,3 +30,5 @@ SOURCES += src/djvutext.cpp \
     src/kf8toc.cpp \
     src/kf8links.cpp
 HEADERS += $$files(include/QtBookConverter/*.h) $$files(src/*.h)
+
+HEADERS += src/workcontrol.h
